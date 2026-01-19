@@ -1,151 +1,347 @@
 <!DOCTYPE html>
-<html lang="zh-TW">
+<html lang="zh-Hant-TW">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>利控追蹤表 Pro</title>
+    <title>利控追蹤表</title>
     <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
     <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
     <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
     <script src="https://cdn.tailwindcss.com"></script>
+    <!-- 引入彩帶特效 -->
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+    
     <style>
-        body { -webkit-tap-highlight-color: transparent; overscroll-behavior-y: none; }
+        body { -webkit-tap-highlight-color: transparent; overscroll-behavior-y: none; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
         .no-scrollbar::-webkit-scrollbar { display: none; }
-        @keyframes fadeIn { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: translateY(0); } }
-        .animate-fade-in { animation: fadeIn 0.2s ease-out forwards; }
+        .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+        .animate-fade-in { animation: fadeIn 0.3s ease-out forwards; }
     </style>
 </head>
-<body class="bg-slate-50 text-slate-800">
+<body class="bg-stone-50 text-stone-800 select-none">
     <div id="root"></div>
 
     <script type="text/babel">
-        const { useState, useEffect } = React;
+        const { useState, useEffect, useRef } = React;
 
         const Icons = {
-            Calendar: () => <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line></svg>,
-            Download: () => <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>,
-            Trash: () => <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"></path></svg>,
-            Plus: () => <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
+            Clock: ({size=20}) => <svg xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>,
+            Alert: ({size=20}) => <svg xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="8" x2="12" y2="12"></line><line x1="12" y1="16" x2="12.01" y2="16"></line></svg>,
+            Zap: ({size=20}) => <svg xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon></svg>,
+            Check: ({size=20}) => <svg xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path><polyline points="22 4 12 14.01 9 11.01"></polyline></svg>,
+            Plus: ({size=18}) => <svg xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>,
+            Trash: ({size=18}) => <svg xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>,
+            Calendar: ({size=18}) => <svg xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="4" width={size} height={size} rx="2" ry="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line></svg>,
+            Download: ({size=20}) => <svg xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>,
+            Upload: ({size=20}) => <svg xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v4"></path><polyline points="17 8 12 3 7 8"></polyline><line x1="12" y1="3" x2="12" y2="15"></line></svg>,
+            FileText: ({size=14}) => <svg xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line><polyline points="10 9 9 9 8 9"></polyline></svg>,
+            ChevronDown: ({size=14}) => <svg xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>,
+            ChevronUp: ({size=14}) => <svg xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="18 15 12 9 6 15"></polyline></svg>,
+            Search: ({size=20}) => <svg xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>,
+            Phone: ({size=12}) => <svg xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"></path></svg>,
+            Share2: ({size=18}) => <svg xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="18" cy="5" r="3"></circle><circle cx="6" cy="12" r="3"></circle><circle cx="18" cy="19" r="3"></circle><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"></line><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"></line></svg>,
+            Sort: ({size=16}) => <svg xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><line x1="21" y1="10" x2="3" y2="10"></line><line x1="21" y1="6" x2="3" y2="6"></line><line x1="21" y1="14" x2="3" y2="14"></line><line x1="21" y1="18" x2="3" y2="18"></line></svg>
         };
 
-        const PRODUCTS = ["意外/好骨力", "實支升級", "終身實支", "癌症一次金", "投資/儲蓄", "8大樣態"];
-        const DIGITAL = ["Fit/行動服", "證E/一指通", "易CALL", "理賠抵繳"];
+        const STAGES = {
+            COLD: { id: 'cold', label: '新名單', color: 'bg-slate-100 text-slate-600', icon: Icons.Clock, rank: 3 },
+            WARM: { id: 'warm', label: '追蹤中', color: 'bg-orange-50 text-orange-700', icon: Icons.Alert, rank: 2 },
+            HOT:  { id: 'hot',  label: '快成交', color: 'bg-rose-50 text-rose-700', icon: Icons.Zap, rank: 1 },
+            DONE: { id: 'done', label: '已成交', color: 'bg-emerald-50 text-emerald-700', icon: Icons.Check, rank: 4 },
+        };
+
+        const PRODUCTS = [
+            { id: 'acc_bone', label: '意外/好骨力' },
+            { id: '8_pattern', label: '8大樣態' },
+            { id: 'inv_convert', label: '投資型轉換' },
+            { id: 'med_up', label: '實支升級' },
+            { id: 'med_life', label: '終身實支' },
+            { id: 'cancer', label: '癌症一次金' },
+            { id: 'ah_acc', label: 'A&H/意外升級' },
+            { id: 'saving', label: '儲蓄/投資型' }
+        ];
+
+        const DIGITAL_TOOLS = [
+            { id: 'fit', label: 'Fit/行動服' },
+            { id: 'ecert', label: '證E/一指通' },
+            { id: 'easycall', label: '易CALL' },
+            { id: 'claim', label: '理賠抵繳' },
+        ];
 
         const App = () => {
             const [clients, setClients] = useState(() => {
-                const saved = localStorage.getItem('pro_tracker_data');
-                return saved ? JSON.parse(saved) : [];
+                try {
+                    // 使用新的 key 避免舊資料格式衝突
+                    const saved = localStorage.getItem('final_tracker_merged');
+                    return saved ? JSON.parse(saved) : [{ 
+                        id: 1, name: '陳大哥 (範例)', phone: '0912345678', stage: 'warm', 
+                        products: ['inv_convert'], digital: ['fit'], time: '週三下午 2:00', 
+                        notes: '對退休規劃有興趣。', showNotes: false 
+                    }];
+                } catch (e) { return []; }
             });
 
+            const [filter, setFilter] = useState('all');
+            const [searchTerm, setSearchTerm] = useState('');
+            const [showAddModal, setShowAddModal] = useState(false);
+            const [newClientName, setNewClientName] = useState('');
+            const [sortBy, setSortBy] = useState('date');
+            const fileInputRef = useRef(null);
+
             useEffect(() => {
-                localStorage.setItem('pro_tracker_data', JSON.stringify(clients));
+                localStorage.setItem('final_tracker_merged', JSON.stringify(clients));
             }, [clients]);
 
-            // 一鍵導入行事曆功能
-            const addToCalendar = (name, timeStr) => {
-                if(!timeStr) return alert("請先填寫約訪時間！");
-                const cleanTime = timeStr.replace(/[^0-9]/g, "");
-                // 簡易 ICS 格式生成
-                const icsContent = `BEGIN:VCALENDAR
-VERSION:2.0
-BEGIN:VEVENT
-SUMMARY:約訪客戶：${name}
-DESCRIPTION:利控表自動排程
-DTSTART:20260118T100000
-DTEND:20260118T110000
-END:VEVENT
-END:VCALENDAR`;
+            const addClient = () => {
+                if (!newClientName.trim()) return;
+                setClients([{
+                    id: Date.now(),
+                    name: newClientName, phone: '', stage: 'cold', products: [], digital: [],
+                    time: '', notes: '', showNotes: false
+                }, ...clients]);
+                setNewClientName('');
+                setShowAddModal(false);
+            };
+
+            const deleteClient = (id) => {
+                if(window.confirm("確定刪除此客戶資料？")) setClients(clients.filter(c => c.id !== id));
+            };
+
+            const cycleStage = (id) => {
+                const stageOrder = ['cold', 'warm', 'hot', 'done'];
+                setClients(clients.map(c => {
+                    if (c.id === id) {
+                        const currentIdx = stageOrder.indexOf(c.stage);
+                        const nextStage = stageOrder[(currentIdx + 1) % stageOrder.length];
+                        if (nextStage === 'done') {
+                            confetti({ particleCount: 120, spread: 70, origin: { y: 0.6 } });
+                        }
+                        return { ...c, stage: nextStage };
+                    }
+                    return c;
+                }));
+            };
+
+            const toggleItem = (id, field, value) => {
+                setClients(clients.map(c => {
+                    if (c.id === id) {
+                        const arr = c[field] || [];
+                        const newArr = arr.includes(value) ? arr.filter(i => i !== value) : [...arr, value];
+                        return { ...c, [field]: newArr };
+                    }
+                    return c;
+                }));
+            };
+
+            const updateClient = (id, field, value) => {
+                setClients(clients.map(c => c.id === id ? { ...c, [field]: value } : c));
+            };
+
+            const addToCalendar = (client) => {
+                if(!client.time) return alert("請先填寫約訪時間！");
+                const icsContent = [
+                    "BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//MyTracker//TW", "BEGIN:VEVENT",
+                    `SUMMARY:約訪：${client.name}`, `DESCRIPTION:電話：${client.phone||''} / 備註：${client.notes||''}`,
+                    "DTSTART:20260120T100000Z", "DTEND:20260120T110000Z", "END:VEVENT", "END:VCALENDAR"
+                ].join("\n");
                 const blob = new Blob([icsContent], { type: 'text/calendar;charset=utf-8' });
                 const link = document.createElement('a');
-                link.href = window.URL.createObjectURL(blob);
-                link.setAttribute('download', `${name}_約訪行程.ics`);
+                link.href = URL.createObjectURL(blob);
+                link.download = `${client.name}_約訪.ics`;
                 link.click();
             };
 
-            // 資料備份匯出
             const exportData = () => {
-                const dataStr = JSON.stringify(clients, null, 2);
-                const blob = new Blob([dataStr], { type: 'application/json' });
-                const url = URL.createObjectURL(blob);
                 const link = document.createElement('a');
+                link.href = URL.createObjectURL(new Blob([JSON.stringify(clients, null, 2)], { type: 'application/json' }));
                 link.download = `利控表備份_${new Date().toLocaleDateString()}.json`;
-                link.href = url;
                 link.click();
             };
 
-            const addClient = () => {
-                const name = prompt("請輸入客戶姓名：");
-                if (name) {
-                    setClients([{ id: Date.now(), name, stage: 'cold', products: [], digital: [], time: '', notes: '' }, ...clients]);
-                }
+            const importData = (event) => {
+                const file = event.target.files[0];
+                if (!file) return;
+                const reader = new FileReader();
+                reader.onload = (e) => {
+                    try {
+                        const importedData = JSON.parse(e.target.result);
+                        if (Array.isArray(importedData)) {
+                            if (window.confirm(`匯入 ${importedData.length} 筆資料將覆蓋現有資料，確定嗎？`)) {
+                                setClients(importedData);
+                                alert("✅ 匯入成功！");
+                            }
+                        }
+                    } catch (error) { alert("❌ 檔案錯誤"); }
+                };
+                reader.readAsText(file);
+                event.target.value = '';
             };
+
+            const shareToLine = (client) => {
+                const stageLabel = STAGES[client.stage.toUpperCase()].label;
+                const productLabels = client.products.map(pid => PRODUCTS.find(p => p.id === pid)?.label).filter(Boolean).join(', ');
+                const digitalLabels = client.digital.map(did => DIGITAL_TOOLS.find(d => d.id === did)?.label).filter(Boolean).join(', ');
+                const message = `【🌳利控追蹤】\n👤 ${client.name}\n📞 ${client.phone || '無'}\n📊 ${stageLabel}\n🕒 ${client.time || '未定'}\n🎁 ${productLabels || '無'}\n📱 ${digitalLabels || '無'}\n📝 ${client.notes || '無'}`;
+                window.open(`https://line.me/R/msg/text/?${encodeURIComponent(message)}`, '_blank');
+            };
+
+            const filteredClients = clients
+                .filter(c => {
+                    const matchesFilter = filter === 'all' || c.stage === filter;
+                    const prodNames = c.products.map(pid => PRODUCTS.find(p => p.id === pid)?.label).join(' ');
+                    const matchesSearch = c.name.toLowerCase().includes(searchTerm.toLowerCase()) || 
+                                        (c.phone && c.phone.includes(searchTerm)) ||
+                                        (c.notes && c.notes.includes(searchTerm)) ||
+                                        prodNames.includes(searchTerm);
+                    return matchesFilter && matchesSearch;
+                })
+                .sort((a, b) => {
+                    if (sortBy === 'priority') {
+                        return STAGES[a.stage.toUpperCase()].rank - STAGES[b.stage.toUpperCase()].rank;
+                    }
+                    return b.id - a.id;
+                });
+            
+            const hotCount = clients.filter(c => c.stage === 'hot').length;
 
             return (
-                <div className="max-w-md mx-auto min-h-screen bg-white shadow-lg flex flex-col">
-                    <div className="p-5 bg-slate-900 text-white sticky top-0 z-20">
-                        <div className="flex justify-between items-center mb-4">
-                            <h1 className="text-xl font-bold">利控追蹤 Pro</h1>
+                <div className="flex flex-col h-screen bg-stone-50 text-stone-800 font-sans">
+                    <input type="file" ref={fileInputRef} onChange={importData} style={{ display: 'none' }} accept=".json" />
+
+                    <header className="bg-emerald-900 px-4 py-3 shadow-md border-b border-emerald-950 sticky top-0 z-10 text-white">
+                        <div className="flex justify-between items-center mb-3">
+                            <h1 className="text-xl font-bold tracking-wider flex items-center gap-1">🌳利控追蹤表</h1>
                             <div className="flex gap-2">
-                                <button onClick={exportData} className="p-2 bg-slate-700 rounded-lg" title="備份資料"><Icons.Download /></button>
-                                <button onClick={addClient} className="px-4 py-2 bg-blue-600 rounded-full font-bold flex items-center gap-1"><Icons.Plus /> 新增</button>
+                                <button onClick={() => fileInputRef.current.click()} className="flex items-center gap-1 px-3 py-1.5 bg-emerald-800 text-emerald-50 rounded-full text-xs hover:bg-emerald-700 transition-colors">
+                                    <Icons.Upload size={14} /><span>匯入</span>
+                                </button>
+                                <button onClick={exportData} className="flex items-center gap-1 px-3 py-1.5 bg-emerald-800 text-emerald-50 rounded-full text-xs hover:bg-emerald-700 transition-colors">
+                                    <Icons.Download size={14} /><span>備份</span>
+                                </button>
+                                <button onClick={() => setShowAddModal(true)} className="flex items-center gap-1 px-3 py-1.5 bg-white text-emerald-900 rounded-full text-xs font-bold shadow-lg active:scale-95 transition-transform hover:bg-emerald-50">
+                                    <Icons.Plus size={14} /><span>新增</span>
+                                </button>
                             </div>
                         </div>
-                    </div>
 
-                    <div className="p-4 space-y-4 flex-1">
-                        {clients.map(c => (
-                            <div key={c.id} className="bg-white border border-slate-200 rounded-2xl p-4 shadow-sm animate-fade-in">
-                                <div className="flex justify-between items-start mb-3">
-                                    <h3 className="text-lg font-bold text-slate-800">{c.name}</h3>
-                                    <button onClick={() => setClients(clients.filter(x => x.id !== c.id))} className="text-slate-300"><Icons.Trash /></button>
-                                </div>
+                        <div className="flex items-center gap-2 overflow-x-auto pb-1 no-scrollbar">
+                            {/* 智慧排序按鈕 */}
+                            <button 
+                                onClick={() => setSortBy(sortBy === 'date' ? 'priority' : 'date')}
+                                className={`flex items-center gap-1 px-3 py-1 rounded-full text-xs font-bold whitespace-nowrap border transition-all shadow-sm ${sortBy === 'priority' ? 'bg-yellow-400 text-stone-900 border-yellow-500' : 'bg-emerald-800 text-emerald-100 border-emerald-700'}`}
+                            >
+                                <Icons.Sort size={14}/> {sortBy === 'priority' ? '優先順序' : '建立時間'}
+                            </button>
+                            
+                            <div className="w-[1px] h-6 bg-emerald-700/50 mx-1"></div>
 
-                                {/* 約訪時間與行事曆 */}
-                                <div className="flex gap-2 mb-4">
-                                    <input 
-                                        type="text" 
-                                        className="flex-1 bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 text-sm"
-                                        placeholder="約訪時間 (例如: 1/20 14:00)"
-                                        value={c.time}
-                                        onChange={(e) => setClients(clients.map(x => x.id === c.id ? {...x, time: e.target.value} : x))}
-                                    />
-                                    <button 
-                                        onClick={() => addToCalendar(c.name, c.time)}
-                                        className="bg-blue-50 text-blue-600 px-3 py-2 rounded-lg flex items-center gap-1 text-xs font-bold border border-blue-100"
-                                    >
-                                        <Icons.Calendar /> 加入
-                                    </button>
-                                </div>
+                            <div className="flex items-center px-3 py-1 bg-emerald-800 text-emerald-100 rounded-full text-xs font-bold whitespace-nowrap border border-emerald-700 mr-2 shadow-sm">🔥 {hotCount}</div>
+                            {['all', 'hot', 'warm', 'cold', 'done'].map(f => (
+                                <button key={f} onClick={() => setFilter(f)} className={`px-3 py-1 rounded-full text-xs font-bold whitespace-nowrap transition-all shadow-sm ${filter === f ? 'bg-emerald-100 text-emerald-900 scale-105' : 'bg-emerald-800/60 text-emerald-200 hover:bg-emerald-700'}`}>
+                                    {f === 'all' ? '全部' : STAGES[f.toUpperCase()].label}
+                                </button>
+                            ))}
+                        </div>
+                        
+                        <div className="mt-2 relative">
+                            <div className="absolute left-3 top-2.5 text-emerald-200/50"><Icons.Search /></div>
+                            <input type="text" placeholder="搜尋姓名、電話、或商品..." value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)} className="w-full bg-emerald-800/50 border border-emerald-700/50 rounded-lg pl-9 pr-3 py-2 text-sm text-emerald-50 placeholder-emerald-200/50 focus:outline-none focus:bg-emerald-800 focus:border-emerald-500 transition-colors" />
+                        </div>
+                    </header>
 
-                                {/* 商品勾選 */}
-                                <div className="flex flex-wrap gap-1.5 mb-3">
-                                    {PRODUCTS.map(p => (
-                                        <button 
-                                            key={p}
-                                            onClick={() => {
-                                                const prods = c.products.includes(p) ? c.products.filter(x => x !== p) : [...c.products, p];
-                                                setClients(clients.map(x => x.id === c.id ? {...x, products: prods} : x));
-                                            }}
-                                            className={`text-[11px] px-2 py-1 rounded border font-medium ${c.products.includes(p) ? 'bg-slate-800 text-white border-slate-800' : 'bg-white text-slate-400 border-slate-200'}`}
-                                        >
-                                            {p}
+                    <main className="flex-1 overflow-y-auto p-4 space-y-4 bg-[#f8faf7]">
+                        {filteredClients.map(client => {
+                            const StageIcon = STAGES[client.stage.toUpperCase()].icon;
+                            return (
+                                <div key={client.id} className="bg-white rounded-xl p-4 shadow-[0_1px_3px_0_rgba(0,0,0,0.05)] border border-stone-100 animate-fade-in hover:shadow-md transition-shadow">
+                                    <div className="flex flex-col gap-3 mb-3">
+                                        <div className="flex justify-between items-start">
+                                            <div className="flex items-center gap-3 overflow-hidden">
+                                                {/* 狀態按鈕：結合文字顯示，直覺操作 */}
+                                                <button 
+                                                    onClick={() => cycleStage(client.id)} 
+                                                    className={`flex flex-col items-center justify-center w-16 h-16 rounded-2xl transition-all shadow-sm shrink-0 active:scale-95 ${STAGES[client.stage.toUpperCase()].color}`}
+                                                >
+                                                    <StageIcon size={20} />
+                                                    <span className="text-[11px] font-bold mt-0.5 leading-tight">{STAGES[client.stage.toUpperCase()].label}</span>
+                                                </button>
+                                                
+                                                <div className="min-w-0">
+                                                    <h3 className="font-bold text-lg text-stone-800 leading-tight truncate mb-1">{client.name}</h3>
+                                                    <div className="flex items-center gap-2">
+                                                        <input type="text" placeholder="電話" value={client.phone || ''} onChange={(e) => updateClient(client.id, 'phone', e.target.value)} className="text-sm text-stone-500 bg-transparent border-b border-dashed border-stone-300 focus:border-emerald-500 focus:outline-none w-28" />
+                                                        {client.phone && (
+                                                            <a href={`tel:${client.phone}`} className="flex items-center gap-1 px-2 py-1 bg-emerald-100 text-emerald-700 rounded-lg text-xs font-bold hover:bg-emerald-200 transition-colors no-underline">
+                                                                <Icons.Phone size={12} /><span>撥號</span>
+                                                            </a>
+                                                        )}
+                                                    </div>
+                                                </div>
+                                            </div>
+
+                                            <div className="flex flex-col gap-2 shrink-0">
+                                                <button onClick={() => shareToLine(client)} className="flex items-center justify-center gap-1 px-3 py-1.5 bg-green-50 text-green-600 border border-green-200 rounded-lg text-xs font-bold hover:bg-green-100 transition-colors">
+                                                    <Icons.Share2 size={14} /><span>傳LINE</span>
+                                                </button>
+                                                <button onClick={() => deleteClient(client.id)} className="flex items-center justify-center gap-1 px-3 py-1.5 bg-stone-100 text-stone-500 border border-stone-200 rounded-lg text-xs font-bold hover:bg-red-50 hover:text-red-500 hover:border-red-200 transition-colors">
+                                                    <Icons.Trash size={14} /><span>刪除</span>
+                                                </button>
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                    <div className="flex flex-wrap gap-2 mb-4">
+                                        {PRODUCTS.map(p => (
+                                            <button key={p.id} onClick={() => toggleItem(client.id, 'products', p.id)} className={`text-xs px-2.5 py-1.5 rounded-lg border transition-all ${client.products.includes(p.id) ? 'bg-emerald-700 text-white border-emerald-700 font-medium shadow-sm' : 'bg-white text-stone-400 border-stone-200 hover:border-stone-300'}`}>{p.label}</button>
+                                        ))}
+                                    </div>
+
+                                    <div className="bg-stone-50 rounded-xl p-2.5 border border-stone-100 mb-3 flex flex-col gap-2">
+                                        <div className="flex items-center gap-2">
+                                            <span className="text-stone-400"><Icons.Clock size={16} /></span>
+                                            <input type="text" value={client.time} onChange={(e) => updateClient(client.id, 'time', e.target.value)} className="w-full bg-transparent text-sm focus:outline-none placeholder-stone-400 text-stone-700 font-medium" placeholder="輸入約訪時間..." />
+                                        </div>
+                                        <button onClick={() => addToCalendar(client)} className="w-full flex items-center justify-center gap-1 px-3 py-2 bg-white text-emerald-700 border border-emerald-200 rounded-lg text-xs font-bold shadow-sm hover:bg-emerald-50 transition-colors">
+                                            <Icons.Calendar size={14} /><span>加入行事曆</span>
                                         </button>
-                                    ))}
-                                </div>
+                                    </div>
 
-                                <textarea 
-                                    className="w-full bg-slate-50 border border-slate-100 rounded-xl p-3 text-sm min-h-[80px]"
-                                    placeholder="陪同回饋與紀錄..."
-                                    value={c.notes}
-                                    onChange={(e) => setClients(clients.map(x => x.id === c.id ? {...x, notes: e.target.value} : x))}
-                                />
+                                    <div className="border-t border-stone-100 pt-3">
+                                        <div className="flex flex-wrap gap-2 mb-3">
+                                            {DIGITAL_TOOLS.map(tool => (
+                                                <button key={tool.id} onClick={() => toggleItem(client.id, 'digital', tool.id)} className={`text-[10px] flex items-center gap-1.5 px-3 py-1.5 rounded-full border transition-all ${client.digital.includes(tool.id) ? 'bg-teal-600 text-white border-teal-600 font-medium shadow-sm' : 'bg-white text-stone-400 border-stone-200 hover:bg-stone-50'}`}>
+                                                    <div className={`w-1.5 h-1.5 rounded-full ${client.digital.includes(tool.id) ? 'bg-white' : 'bg-stone-300'}`} />{tool.label}
+                                                </button>
+                                            ))}
+                                        </div>
+                                        <button onClick={() => updateClient(client.id, 'showNotes', !client.showNotes)} className="w-full flex items-center justify-center gap-1 text-xs text-stone-400 py-2 hover:text-stone-600 bg-stone-50 rounded-lg hover:bg-stone-100 transition-colors">
+                                            <Icons.FileText />{client.showNotes ? '收起紀錄' : '詳細紀錄 / 陪同回饋'}
+                                            {client.showNotes ? <Icons.ChevronUp /> : <Icons.ChevronDown />}
+                                        </button>
+                                        {client.showNotes && <textarea value={client.notes} onChange={(e) => updateClient(client.id, 'notes', e.target.value)} className="w-full mt-2 p-3 text-sm bg-white border border-stone-200 rounded-xl focus:outline-none focus:border-emerald-400 focus:ring-2 focus:ring-emerald-50 min-h-[100px] shadow-inner" placeholder="輸入訪談內容..." />}
+                                    </div>
+                                </div>
+                            );
+                        })}
+                        
+                        {filteredClients.length === 0 && <div className="text-center py-24 text-stone-400 opacity-60"><p className="font-medium">找不到符合的資料</p></div>}
+                        <div className="h-10"></div>
+                    </main>
+
+                    {showAddModal && (
+                        <div className="fixed inset-0 bg-stone-900/40 backdrop-blur-sm flex items-center justify-center p-4 z-50">
+                            <div className="bg-white rounded-3xl p-6 w-full max-w-xs shadow-2xl animate-fade-in border-4 border-emerald-50">
+                                <h3 className="text-xl font-bold mb-1 text-stone-800">建立新名單</h3>
+                                <p className="text-xs text-stone-400 mb-6">輸入姓名以開始追蹤</p>
+                                <input autoFocus type="text" value={newClientName} onChange={e => setNewClientName(e.target.value)} className="w-full text-xl font-bold bg-stone-50 border-2 border-stone-100 focus:border-emerald-500 rounded-xl px-4 py-3 outline-none mb-6 text-stone-800 placeholder-stone-300 transition-colors" placeholder="例如：王小明" />
+                                <div className="flex gap-3">
+                                    <button onClick={() => setShowAddModal(false)} className="flex-1 py-3 bg-stone-100 font-bold rounded-xl text-stone-500 hover:bg-stone-200 transition-colors">取消</button>
+                                    <button onClick={addClient} className="flex-1 py-3 bg-emerald-700 text-white font-bold rounded-xl shadow-lg hover:bg-emerald-800 transition-colors">確認建立</button>
+                                </div>
                             </div>
-                        ))}
-                    </div>
-                    
-                    <div className="p-4 text-center text-[10px] text-slate-400">
-                        [span_1](start_span)資料儲存於本機瀏覽器[span_1](end_span) | 換手機請使用備份功能
-                    </div>
+                        </div>
+                    )}
                 </div>
             );
         };
